@@ -764,8 +764,10 @@ function runSymphony() {
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
 
-  const targetsA = sampleTextPixels('MEET CLAUDE', Math.min(canvas.width * 0.13, 220));
-  targetsB       = sampleTextPixels('Made by Claude.', Math.min(canvas.width * 0.10, 160));
+  // Generous starting sizes — sampleTextPixels measures the real width and shrinks
+  // until the text fits within 85% of the canvas. Works on any aspect ratio.
+  const targetsA = sampleTextPixels('MEET CLAUDE',     Math.min(canvas.width * 0.18, canvas.height * 0.22, 260));
+  targetsB       = sampleTextPixels('Made by Claude.', Math.min(canvas.width * 0.14, canvas.height * 0.18, 200));
 
   particles = targetsA.map((p) => {
     const edge = Math.floor(Math.random() * 4);
@@ -798,14 +800,30 @@ function resizeCanvas() {
   canvas.height = window.innerHeight;
 }
 
-function sampleTextPixels(text, fontSize) {
+function sampleTextPixels(text, startFontSize) {
   const off = document.createElement('canvas');
   off.width = canvas.width; off.height = canvas.height;
   const octx = off.getContext('2d');
+
+  // Font stack that survives every OS: Windows / macOS-iOS / Android / fallback.
+  const FONT = `'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, 'Helvetica Neue', sans-serif`;
+  const maxWidth = canvas.width * 0.85;   // leave 7.5% margin each side
+
+  // Auto-shrink font until measured width fits. Bold caps on iOS vs Windows
+  // render at different widths — measuring at runtime is the only safe way.
+  let fontSize = startFontSize;
+  octx.font = `900 ${fontSize}px ${FONT}`;
+  let w = octx.measureText(text).width;
+  if (w > maxWidth) {
+    fontSize = Math.floor(fontSize * maxWidth / w);
+    octx.font = `900 ${fontSize}px ${FONT}`;
+  }
+
   octx.fillStyle = '#fff';
-  octx.font = `900 ${fontSize}px 'Segoe UI', sans-serif`;
-  octx.textAlign = 'center'; octx.textBaseline = 'middle';
+  octx.textAlign = 'center';
+  octx.textBaseline = 'middle';
   octx.fillText(text, off.width / 2, off.height / 2);
+
   const img = octx.getImageData(0, 0, off.width, off.height).data;
   const pts = [];
   const step = 5;
